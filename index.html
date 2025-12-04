@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Tráfico de Datos en Fibra Óptica</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        :root {
+            --primary-color: #0b1220;
+            --secondary-color: #0e2130;
+            --accent-color: #22c55e;
+            --accent-secondary: #0ea5e9;
+            --text-primary: #ffffff;
+            --text-secondary: #cbd5e1;
+            --slider-track: #1e293b;
+            --slider-thumb: #0ea5e9;
+            --card-bg: rgba(14, 33, 48, 0.8);
+            --pulse-color: rgba(226, 232, 240, 0.7);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, var(--primary-color) 0%, #111827 100%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px;
+            margin-bottom: 20px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(14, 165, 233, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent-color), transparent);
+            animation: headerGlow 3s infinite;
+        }
+        
+        @keyframes headerGlow {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, #0ea5e9, #22c55e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+        }
+        
+        .author-info {
+            color: var(--text-secondary);
+            font-style: italic;
+            font-size: 0.95rem;
+        }
+        
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .control-panel {
+            flex: 1;
+            min-width: 350px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(14, 165, 233, 0.2);
+        }
+        
+        .panel-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: var(--accent-secondary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-title i {
+            color: var(--accent-color);
+        }
+        
+        .slider-container {
+            margin-bottom: 20px;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+        
+        .slider-label span:first-child {
+            color: var(--text-primary);
+        }
+        
+        .slider-label span:last-child {
+            color: var(--accent-color);
+            font-weight: bold;
+            font-family: 'Consolas', monospace;
+        }
+        
+        .slider {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--slider-track);
+            border-radius: 4px;
+            outline: none;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--slider-thumb);
+            cursor: pointer;
+            box-shadow: 0 0 8px rgba(14, 165, 233, 0.8);
+            transition: all 0.2s;
+        }
+        
+        .slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 12px rgba(14, 165, 233, 1);
+        }
+        
+        .points-control {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 25px 0;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+        }
+        
+        .points-control label {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+        
+        .points-control input {
+            width: 100px;
+            padding: 8px 12px;
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(14, 165, 233, 0.3);
+            border-radius: 6px;
+            color: white;
+            text-align: center;
+        }
+        
+        .buttons-container {
+            display: flex;
+            gap: 15px;
+            margin: 25px 0;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-color), #16a34a);
+            color: white;
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d, #495057);
+            color: white;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+        
+        .results-panel {
+            margin-top: 25px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 20px;
+        }
+        
+        .results-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: var(--accent-secondary);
+        }
+        
+        .real-value {
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(14, 165, 233, 0.2));
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            text-align: center;
+            border: 1px solid rgba(34, 197, 94, 0.3);
+        }
+        
+        .real-value h3 {
+            color: #a5f3fc;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+        
+        .real-value p {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: yellow;
+            font-family: 'Consolas', monospace;
+        }
+        
+        .info-text {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-color);
+        }
+        
+        .visualization-container {
+            flex: 2;
+            min-width: 500px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(14, 165, 233, 0.2);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .viz-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: var(--accent-secondary);
+        }
+        
+        #plot-container {
+            flex: 1;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .pulse-animation {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            opacity: 0;
+            background: radial-gradient(circle, rgba(226, 232, 240, 0.1) 0%, transparent 70%);
+            animation: pulseEffect 3s infinite;
+        }
+        
+        @keyframes pulseEffect {
+            0% { opacity: 0; transform: scale(0.8); }
+            50% { opacity: 0.5; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.2); }
+        }
+        
+        .results-container {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .result-card {
+            flex: 1;
+            min-width: 300px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(14, 165, 233, 0.2);
+        }
+        
+        .card-title {
+            font-size: 1.3rem;
+            margin-bottom: 20px;
+            color: var(--accent-secondary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .card-title i {
+            color: var(--accent-color);
+        }
+        
+        .formula-box {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            border-left: 4px solid var(--accent-color);
+        }
+        
+        .calculation-results {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+        }
+        
+        .result-label {
+            color: var(--text-secondary);
+        }
+        
+        .result-value {
+            font-weight: bold;
+            font-family: 'Consolas', monospace;
+            color: var(--accent-color);
+        }
+        
+        .current-params {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .param-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 10px;
+            background: rgba(30, 41, 59, 0.5);
+            border-radius: 4px;
+        }
+        
+        .param-label {
+            color: var(--text-secondary);
+        }
+        
+        .param-value {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+        
+        footer {
+            text-align: center;
+            padding: 20px;
+            margin-top: 30px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            border-top: 1px solid rgba(14, 165, 233, 0.2);
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--accent-secondary);
+            font-size: 1.2rem;
+            z-index: 100;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .control-panel, .visualization-container {
+                min-width: 100%;
+            }
+            
+            .params-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .buttons-container {
+                flex-direction: column;
+            }
+            
+            .params-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-satellite-dish"></i> Simulador de Tráfico de Datos en Fibra Óptica</h1>
+            <p class="subtitle">Visualización 3D interactiva de la densidad de tráfico en redes de fibra óptica</p>
+            <p class="author-info">Universidad Politécnica de Atlautla - Alejandro Estrada Hernández - 2025</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="control-panel">
+                <h2 class="panel-title"><i class="fas fa-sliders-h"></i> Panel de Control</h2>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>T₀ (Intensidad Base)</span>
+                        <span id="T0-value">1.00</span>
+                    </div>
+                    <input type="range" min="0.1" max="5" step="0.1" value="1.0" class="slider" id="T0-slider">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>α (Concentración XY)</span>
+                        <span id="alpha-value">0.80</span>
+                    </div>
+                    <input type="range" min="0" max="1.5" step="0.01" value="0.8" class="slider" id="alpha-slider">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>β (Atenuación Z)</span>
+                        <span id="beta-value">0.80</span>
+                    </div>
+                    <input type="range" min="0" max="2" step="0.01" value="0.8" class="slider" id="beta-slider">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Lx (Periodo X)</span>
+                        <span id="Lx-value">1.00</span>
+                    </div>
+                    <input type="range" min="0.5" max="2" step="0.01" value="1.0" class="slider" id="Lx-slider">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Ly (Ancho Y)</span>
+                        <span id="Ly-value">1.00</span>
+                    </div>
+                    <input type="range" min="0.5" max="2" step="0.01" value="1.0" class="slider" id="Ly-slider">
+                </div>
+                
+                <div class="slider-container">
+                    <div class="slider-label">
+                        <span>Lz (Profundidad Z)</span>
+                        <span id="Lz-value">1.00</span>
+                    </div>
+                    <input type="range" min="0.5" max="2" step="0.01" value="1.0" class="slider" id="Lz-slider">
+                </div>
+                
+                <div class="points-control">
+                    <label for="points-input">Puntos de Muestreo (Calidad):</label>
+                    <input type="number" id="points-input" min="300" max="8000" step="100" value="3000">
+                </div>
+                
+                <div class="buttons-container">
+                    <button class="btn btn-secondary" id="regenerate-btn">
+                        <i class="fas fa-sync-alt"></i> Regenerar Nube
+                    </button>
+                    <button class="btn btn-primary" id="export-btn">
+                        <i class="fas fa-download"></i> Exportar Imagen
+                    </button>
+                </div>
+                
+                <div class="results-panel">
+                    <h3 class="results-title">Valor Real (Entregado)</h3>
+                    <div class="real-value">
+                        <h3>Integral Exacta del Modelo</h3>
+                        <p id="real-D">D = 2.7031001261</p>
+                    </div>
+                    
+                    <p class="info-text">
+                        <i class="fas fa-info-circle"></i> La nube de puntos es estática. La animación aplica un efecto de pulso de color sobre los puntos según la densidad de tráfico calculada.
+                    </p>
+                </div>
+            </div>
+            
+            <div class="visualization-container">
+                <h2 class="viz-title">Visualización 3D del Tráfico de Datos</h2>
+                <div id="plot-container">
+                    <div class="pulse-animation"></div>
+                    <div class="loading" id="plot-loading">
+                        <i class="fas fa-spinner fa-spin"></i> Generando visualización...
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="results-container">
+            <div class="result-card">
+                <h2 class="card-title"><i class="fas fa-calculator"></i> Cálculo Analítico</h2>
+                <div class="formula-box">
+                    ∭ T(x,y,z) dV = T₀ · [∫<sub>0</sub><sup>Lx</sup> (1+α sin(π x / Lx)) dx] · Ly · [∫<sub>0</sub><sup>Lz</sup> e<sup>-β z</sup> dz]<br><br>
+                    Resolviendo:<br>
+                    ∫<sub>0</sub><sup>Lx</sup> (1+α sin(π x / Lx)) dx = Lx · (1 + 2α/π)<br>
+                    ∫<sub>0</sub><sup>Lz</sup> e<sup>-β z</sup> dz = (1 - e<sup>-β Lz</sup>)/β<br><br>
+                    Fórmula cerrada:<br>
+                    D = T₀ · Lx · Ly · ((1 - e<sup>-β Lz</sup>)/β) · (1 + 2α/π)
+                </div>
+                
+                <div class="calculation-results">
+                    <div class="result-item">
+                        <span class="result-label">Resultado Analítico:</span>
+                        <span class="result-value" id="analytic-result">2.7031001261</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Estimación Numérica (Monte Carlo):</span>
+                        <span class="result-value" id="numeric-result">2.7031001261</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Error Relativo:</span>
+                        <span class="result-value" id="error-result">0.00%</span>
+                    </div>
+                </div>
+                
+                <div class="current-params">
+                    <h3>Parámetros Actuales</h3>
+                    <div class="params-grid" id="params-grid">
+                        <!-- Los parámetros se llenarán dinámicamente con JavaScript -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="result-card">
+                <h2 class="card-title"><i class="fas fa-chart-line"></i> Información del Modelo</h2>
+                <div class="formula-box">
+                    Modelo de densidad de tráfico:<br>
+                    T(x,y,z) = T₀ · (1 + α · sin(π·x / Lx)) · e<sup>-β·z</sup><br><br>
+                    Donde:<br>
+                    • T₀: Intensidad base del tráfico<br>
+                    • α: Factor de concentración en el plano XY (0-1.5)<br>
+                    • β: Coeficiente de atenuación en profundidad Z<br>
+                    • Lx, Ly, Lz: Dimensiones del dominio de simulación
+                </div>
+                
+                <div class="calculation-results">
+                    <div class="result-item">
+                        <span class="result-label">Puntos en la nube:</span>
+                        <span class="result-value" id="points-count">3000</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Volumen del dominio:</span>
+                        <span class="result-value" id="volume-value">1.000</span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">Densidad promedio:</span>
+                        <span class="result-value" id="density-avg">2.703</span>
+                    </div>
+                </div>
+                
+                <div class="current-params">
+                    <h3>Animaciones Activas</h3>
+                    <div class="params-grid">
+                        <div class="param-item">
+                            <span class="param-label">Pulso de color:</span>
+                            <span class="param-value"><i class="fas fa-check" style="color: #22c55e;"></i> Activado</span>
+                        </div>
+                        <div class="param-item">
+                            <span class="param-label">Rotación automática:</span>
+                            <span class="param-value"><i class="fas fa-check" style="color: #22c55e;"></i> Activado</span>
+                        </div>
+                        <div class="param-item">
+                            <span class="param-label">Efecto partículas:</span>
+                            <span class="param-value"><i class="fas fa-check" style="color: #22c55e;"></i> Activado</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer>
+            <p>Simulador de Tráfico de Datos en Fibra Óptica - Versión Web - Universidad Politécnica de Atlautla © 2025</p>
+            <p>Este simulador visualiza la integral de densidad de tráfico en un dominio tridimensional usando métodos analíticos y de Monte Carlo.</p>
+        </footer>
+    </div>
+    
+    <script>
+        // Constantes
+        const D_REAL = 2.7031001261;
+        
+        // Estado de la aplicación
+        let appState = {
+            T0: 1.0,
+            alpha: 0.8,
+            beta: 0.8,
+            Lx: 1.0,
+            Ly: 1.0,
+            Lz: 1.0,
+            nPoints: 3000,
+            points: { x: [], y: [], z: [] },
+            isAnimating: true,
+            pulsePhase: 0,
+            lastUpdate: Date.now()
+        };
+        
+        // Elementos DOM
+        const sliders = {
+            T0: document.getElementById('T0-slider'),
+            alpha: document.getElementById('alpha-slider'),
+            beta: document.getElementById('beta-slider'),
+            Lx: document.getElementById('Lx-slider'),
+            Ly: document.getElementById('Ly-slider'),
+            Lz: document.getElementById('Lz-slider')
+        };
+        
+        const sliderValues = {
+            T0: document.getElementById('T0-value'),
+            alpha: document.getElementById('alpha-value'),
+            beta: document.getElementById('beta-value'),
+            Lx: document.getElementById('Lx-value'),
+            Ly: document.getElementById('Ly-value'),
+            Lz: document.getElementById('Lz-value')
+        };
+        
+        const results = {
+            analytic: document.getElementById('analytic-result'),
+            numeric: document.getElementById('numeric-result'),
+            error: document.getElementById('error-result'),
+            realD: document.getElementById('real-D')
+        };
+        
+        const infoElements = {
+            pointsCount: document.getElementById('points-count'),
+            volume: document.getElementById('volume-value'),
+            densityAvg: document.getElementById('density-avg'),
+            paramsGrid: document.getElementById('params-grid')
+        };
+        
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeSliders();
+            generatePointCloud();
+            initializePlot();
+            updateResults();
+            startAnimation();
+            
+            // Event listeners
+            document.getElementById('regenerate-btn').addEventListener('click', function() {
+                generatePointCloud();
+                updatePlot();
+                updateResults();
+            });
+            
+            document.getElementById('export-btn').addEventListener('click', exportImage);
+            document.getElementById('points-input').addEventListener('change', function() {
+                appState.nPoints = parseInt(this.value);
+                generatePointCloud();
+                updatePlot();
+                updateResults();
+            });
+            
+            // Actualizar cuando se mueven los sliders
+            Object.keys(sliders).forEach(key => {
+                sliders[key].addEventListener('input', function() {
+                    appState[key] = parseFloat(this.value);
+                    sliderValues[key].textContent = appState[key].toFixed(2);
+                    updatePlot();
+                    updateResults();
+                });
+            });
+        });
+        
+        // Inicializar sliders con valores actuales
+        function initializeSliders() {
+            Object.keys(sliders).forEach(key => {
+                sliderValues[key].textContent = appState[key].toFixed(2);
+            });
+        }
+        
+        // Generar nube de puntos fija
+        function generatePointCloud() {
+            const n = appState.nPoints;
+            const seed = 12345; // Semilla fija para reproducibilidad
+            
+            // Usar un generador de números pseudoaleatorios con semilla
+            function seededRandom(seed) {
+                let value = seed;
+                return function() {
+                    value = (value * 9301 + 49297) % 233280;
+                    return value / 233280;
+                };
+            }
+            
+            const random = seededRandom(seed);
+            
+            appState.points.x = new Array(n);
+            appState.points.y = new Array(n);
+            appState.points.z = new Array(n);
+            
+            // Generar puntos uniformemente distribuidos en el cubo [0,10]^3
+            for (let i = 0; i < n; i++) {
+                appState.points.x[i] = random() * 10;
+                appState.points.y[i] = random() * 10;
+                appState.points.z[i] = random() * 10;
+            }
+            
+            infoElements.pointsCount.textContent = n.toLocaleString();
+        }
+        
+        // Función T(x,y,z) del modelo
+        function T_func(x, y, z) {
+            const { T0, alpha, beta, Lx } = appState;
+            return T0 * (1 + alpha * Math.sin(Math.PI * x / Lx)) * Math.exp(-beta * z);
+        }
+        
+        // Integral analítica (fórmula cerrada)
+        function D_analytic_formula() {
+            const { T0, alpha, beta, Lx, Ly, Lz } = appState;
+            
+            if (Math.abs(beta) < 1e-12) {
+                Iz = Lz;
+            } else {
+                Iz = (1.0 - Math.exp(-beta * Lz)) / beta;
+            }
+            
+            return T0 * Lx * Ly * Iz * (1.0 + 2.0 * alpha / Math.PI);
+        }
+        
+        // Estimación numérica por Monte Carlo
+        function D_numeric_estimation() {
+            const { Lx, Ly, Lz } = appState;
+            const n = appState.points.x.length;
+            
+            // Mapear puntos de visualización [0,10] a dominio [0,Lx], [0,Ly], [0,Lz]
+            let sumT = 0;
+            for (let i = 0; i < n; i++) {
+                const x = (appState.points.x[i] / 10.0) * Lx;
+                const y = (appState.points.y[i] / 10.0) * Ly;
+                const z = (appState.points.z[i] / 10.0) * Lz;
+                sumT += T_func(x, y, z);
+            }
+            
+            const volume = Lx * Ly * Lz;
+            infoElements.volume.textContent = volume.toFixed(3);
+            
+            const avgDensity = sumT / n;
+            infoElements.densityAvg.textContent = avgDensity.toFixed(3);
+            
+            return volume * avgDensity;
+        }
+        
+        // Inicializar gráfico 3D
+        function initializePlot() {
+            // Ocultar loading
+            document.getElementById('plot-loading').style.display = 'none';
+            
+            // Crear datos iniciales para el gráfico
+            updatePlot();
+        }
+        
+        // Actualizar gráfico 3D
+        function updatePlot() {
+            const { x, y, z } = appState.points;
+            const n = x.length;
+            
+            // Calcular valores T para cada punto (en el dominio real)
+            const Tvals = new Array(n);
+            for (let i = 0; i < n; i++) {
+                const x_real = (x[i] / 10.0) * appState.Lx;
+                const y_real = (y[i] / 10.0) * appState.Ly;
+                const z_real = (z[i] / 10.0) * appState.Lz;
+                Tvals[i] = T_func(x_real, y_real, z_real);
+            }
+            
+            // Normalizar para colores
+            const minT = Math.min(...Tvals);
+            const maxT = Math.max(...Tvals);
+            const rangeT = maxT - minT;
+            
+            const colors = Tvals.map(t => {
+                const normalized = rangeT > 0 ? (t - minT) / rangeT : 0.5;
+                
+                // Aplicar efecto de pulso
+                const pulse = 0.5 * (1 + Math.sin(appState.pulsePhase));
+                const adjusted = Math.max(0, Math.min(1, normalized * 0.7 + pulse * 0.3));
+                
+                // Mapa de color plasma (simulado)
+                const r = Math.min(255, Math.floor(135 + 120 * adjusted));
+                const g = Math.min(255, Math.floor(20 + 100 * adjusted));
+                const b = Math.min(255, Math.floor(150 + 105 * adjusted));
+                
+                return `rgb(${r}, ${g}, ${b})`;
+            });
+            
+            // Configurar traza 3D
+            const trace = {
+                x: x, y: y, z: z,
+                mode: 'markers',
+                marker: {
+                    size: 4,
+                    color: colors,
+                    opacity: 0.8,
+                    line: { width: 0 }
+                },
+                type: 'scatter3d'
+            };
+            
+            const layout = {
+                scene: {
+                    xaxis: { 
+                        title: 'X', 
+                        color: '#0ea5e9',
+                        backgroundcolor: '#000006',
+                        gridcolor: '#1e293b',
+                        zerolinecolor: '#1e293b'
+                    },
+                    yaxis: { 
+                        title: 'Y', 
+                        color: '#0ea5e9',
+                        backgroundcolor: '#000006',
+                        gridcolor: '#1e293b',
+                        zerolinecolor: '#1e293b'
+                    },
+                    zaxis: { 
+                        title: 'Z', 
+                        color: '#0ea5e9',
+                        backgroundcolor: '#000006',
+                        gridcolor: '#1e293b',
+                        zerolinecolor: '#1e293b'
+                    },
+                    bgcolor: '#000006',
+                    camera: {
+                        eye: { x: 1.5, y: 1.5, z: 1.5 }
+                    }
+                },
+                margin: { l: 0, r: 0, b: 0, t: 0 },
+                paper_bgcolor: '#0b1220',
+                showlegend: false,
+                autosize: true
+            };
+            
+            // Crear o actualizar el gráfico
+            Plotly.newPlot('plot-container', [trace], layout, { responsive: true });
+        }
+        
+        // Actualizar resultados y parámetros
+        function updateResults() {
+            // Calcular resultados
+            const analyticResult = D_analytic_formula();
+            const numericResult = D_numeric_estimation();
+            const error = Math.abs((analyticResult - D_REAL) / D_REAL) * 100;
+            
+            // Actualizar elementos de resultados
+            results.analytic.textContent = analyticResult.toFixed(10);
+            results.numeric.textContent = numericResult.toFixed(10);
+            results.error.textContent = error.toFixed(2) + '%';
+            results.realD.textContent = `D = ${D_REAL}`;
+            
+            // Actualizar parámetros actuales
+            updateParamsGrid();
+        }
+        
+        // Actualizar la cuadrícula de parámetros
+        function updateParamsGrid() {
+            const { T0, alpha, beta, Lx, Ly, Lz, nPoints } = appState;
+            
+            const params = [
+                { label: 'T₀', value: T0.toFixed(3) },
+                { label: 'α', value: alpha.toFixed(3) },
+                { label: 'β', value: beta.toFixed(3) },
+                { label: 'Lx', value: Lx.toFixed(3) },
+                { label: 'Ly', value: Ly.toFixed(3) },
+                { label: 'Lz', value: Lz.toFixed(3) }
+            ];
+            
+            let html = '';
+            params.forEach(param => {
+                html += `
+                    <div class="param-item">
+                        <span class="param-label">${param.label}:</span>
+                        <span class="param-value">${param.value}</span>
+                    </div>
+                `;
+            });
+            
+            infoElements.paramsGrid.innerHTML = html;
+        }
+        
+        // Bucle de animación
+        function startAnimation() {
+            function animate() {
+                const now = Date.now();
+                const dt = (now - appState.lastUpdate) / 1000;
+                appState.lastUpdate = now;
+                
+                // Actualizar fase del pulso
+                appState.pulsePhase += dt * 2.5;
+                
+                // Actualizar gráfico si está animando
+                if (appState.isAnimating) {
+                    updatePlot();
+                    
+                    // Actualizar resultados periódicamente
+                    if (Math.floor(now / 1000) % 5 === 0) {
+                        updateResults();
+                    }
+                }
+                
+                requestAnimationFrame(animate);
+            }
+            
+            animate();
+        }
+        
+        // Exportar imagen
+        function exportImage() {
+            Plotly.downloadImage('plot-container', {
+                format: 'png',
+                width: 1920,
+                height: 1080,
+                filename: 'simulador_fibra_optica'
+            });
+            
+            // Mostrar notificación
+            alert('La imagen se ha descargado como "simulador_fibra_optica.png"');
+        }
+    </script>
+</body>
+</html>
